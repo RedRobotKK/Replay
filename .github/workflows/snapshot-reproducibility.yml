@@ -29,6 +29,7 @@ jobs:
           docker pull golang:1.27.3
           for n in 1 2; do
             mkdir -p "$RUNNER_TEMP/build-$n"
+            chmod 777 "$RUNNER_TEMP/build-$n"
             docker run --rm --network none --user 1000:1000 \
               --mount "type=bind,src=$GITHUB_WORKSPACE,dst=/src,readonly" \
               --mount "type=bind,src=$RUNNER_TEMP/build-$n,dst=/output" \
