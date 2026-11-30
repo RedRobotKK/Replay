@@ -1,0 +1,58 @@
+name: Snapshot reproducibility qualification
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  double-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Record pinned source identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD | tee source-commit.txt
+          git ls-tree -r HEAD > source-tree.manifest
+          sha256sum source-tree.manifest | tee source-tree.sha256
+          test -z "$(git status --porcelain --untracked-files=no)"
+      - name: Build twice without container networking
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker pull golang:1.27.3
+          for n in 1 2; do
+            mkdir -p "$RUNNER_TEMP/build-$n"
+            docker run --rm --network none --user 1000:1000 \
+              --mount "type=bind,src=$GITHUB_WORKSPACE,dst=/src,readonly" \
+              --mount "type=bind,src=$RUNNER_TEMP/build-$n,dst=/output" \
+              -e HOME=/tmp -e GOCACHE=/tmp/go-build -e GOPATH=/tmp/gopath \
+              -e GOTOOLCHAIN=local -e CGO_ENABLED=0 -e GOFLAGS=-mod=readonly \
+              -w /src golang:1.27.3 sh -eu -c '
+                go version
+                go mod verify
+                go build -trimpath -buildvcs=false -ldflags="-buildid=" -o /output/replay ./cmd/replay
+                go version -m /output/replay
+              '
+            sha256sum "$RUNNER_TEMP/build-$n/replay" | tee "binary-$n.sha256"
+          done
+          cmp "$RUNNER_TEMP/build-1/replay" "$RUNNER_TEMP/build-2/replay"
+          echo 'PASS: identical offline binary outputs'
+      - name: Upload reproducibility evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: snapshot-reproducibility
+          path: |
+            source-commit.txt
+            source-tree.manifest
+            source-tree.sha256
+            binary-1.sha256
+            binary-2.sha256
+          if-no-files-found: warn
