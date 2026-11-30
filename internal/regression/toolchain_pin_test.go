@@ -11,8 +11,8 @@ import (
 // FC-TC. Every workflow takes its Go from go.mod's toolchain line, so moving
 // that one line moves CI, the release build and the reproduce job together.
 //
-// The toolchain has moved three times for security advisories (go1.25.13,
-// go1.27.2, go1.27.3), and each time the change was the one line in go.mod.
+// The toolchain has moved four times for security advisories (go1.25.13,
+// go1.27.2, go1.27.3, go1.27.4), and each time the change was the one line in go.mod.
 // That is only true while no workflow names a version of its own. A
 // setup-go step with `go-version: 1.27.2` would keep building and scanning
 // with the old compiler after go.mod moved, and govulncheck in that job would
