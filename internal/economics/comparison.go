@@ -1,6 +1,27 @@
+// Package economics holds the purchasing-power contract (founder directive ECON-001, 2 December 2026): an estimated
+// API-equivalent expenditure compared with a declared or actual comparator for an explicit scope and period.
+//
+// It never produces a saving, an infinity or a guessed value. An unknown input stays UNAVAILABLE (unknown is not
+// zero); a zero comparator gives NO_MULTIPLIER with the estimate still shown; currencies are never converted; a
+// period mismatch and partial coverage are reported, not hidden. The difference is an API-equivalent difference, not
+// realised savings. Money is integer micro-units and ratios are exact fractions; testdata/comparisons.json is the
+// shared corpus every surface must reproduce.
 package economics
 
-// Comparison is the input to the purchasing-power contract (RED stub).
+import (
+	"fmt"
+	"math"
+	"math/big"
+)
+
+// Status values.
+const (
+	Available    = "AVAILABLE"
+	NoMultiplier = "NO_MULTIPLIER"
+	Unavailable  = "UNAVAILABLE"
+)
+
+// Comparison is the input. A nil amount is unknown, which is not zero.
 type Comparison struct {
 	APIEquivalentMicros *int64 `json:"api_equivalent_micros"`
 	ComparatorMicros    *int64 `json:"comparator_micros"`
@@ -8,16 +29,49 @@ type Comparison struct {
 	ComparatorCurrency  string `json:"comparator_currency"`
 	UsagePeriod         string `json:"usage_period"`
 	ComparatorPeriod    string `json:"comparator_period"`
-	Coverage            string `json:"coverage"`
+	Coverage            string `json:"coverage"` // "complete" or "partial"
 }
 
-// Result is the contract's output (RED stub).
+// Result is the output. Ratio is the exact fraction; RatioDecimal and RatioDisplay round half away from zero.
 type Result struct {
-	Status, Ratio, RatioDecimal, RatioDisplay string
-	DifferenceMicros                          *int64
-	PeriodMismatch, Partial                   bool
+	Status           string `json:"status"`
+	Ratio            string `json:"ratio"`
+	RatioDecimal     string `json:"ratio_decimal"`
+	RatioDisplay     string `json:"ratio_display"`
+	DifferenceMicros *int64 `json:"difference_micros"`
+	PeriodMismatch   bool   `json:"period_mismatch"`
+	Partial          bool   `json:"partial"`
 }
 
-func Compare(c Comparison) (Result, error) { return Result{}, nil }
+// Compare applies the contract.
+func Compare(c Comparison) (Result, error) {
+	if c.Coverage != "complete" && c.Coverage != "partial" {
+		return Result{}, fmt.Errorf("coverage %q is neither complete nor partial", c.Coverage)
+	}
+	if c.Currency == "" || c.Currency != c.ComparatorCurrency {
+		return Result{}, fmt.Errorf("currencies %q and %q differ; no conversion is applied", c.Currency, c.ComparatorCurrency)
+	}
+	for _, v := range []*int64{c.APIEquivalentMicros, c.ComparatorMicros} {
+		if v != nil && *v < 0 {
+			return Result{}, fmt.Errorf("negative amount %d", *v)
+		}
+	}
+	r := Result{Partial: c.Coverage == "partial", PeriodMismatch: c.UsagePeriod != c.ComparatorPeriod}
+	if c.APIEquivalentMicros == nil || c.ComparatorMicros == nil {
+		r.Status = Unavailable
+		return r, nil
+	}
+	diff := *c.APIEquivalentMicros - *c.ComparatorMicros // both are non-negative int64, so this cannot overflow
+	r.DifferenceMicros = &diff
+	if *c.ComparatorMicros == 0 {
+		r.Status = NoMultiplier // free tier: the estimate stands on its own; a ratio would be infinite
+		return r, nil
+	}
+	q := new(big.Rat).SetFrac(big.NewInt(*c.APIEquivalentMicros), big.NewInt(*c.ComparatorMicros))
+	r.Status, r.Ratio, r.RatioDecimal, r.RatioDisplay = Available, q.RatString(), q.FloatString(4), q.FloatString(2)+"×"
+	return r, nil
+}
 
-func MicrosFromUSD(usd float64) int64 { return 0 }
+// MicrosFromUSD is the one boundary where the cost engine's float64 dollars become exact micro-units.
+// shortcut: the engine itself still prices in float64 (an open ECON-01 gap); callers pass only finite values.
+func MicrosFromUSD(usd float64) int64 { return int64(math.Round(usd * 1e6)) }
