@@ -111,6 +111,7 @@ func runContext(args []string, stdout, stderr io.Writer) error {
 		if err != nil {
 			unreadable++
 		}
+		// Counted above when unreadable; a session with no lane report has nothing to attribute, so it is skipped.
 		if err != nil || rep == nil {
 			return nil
 		}
