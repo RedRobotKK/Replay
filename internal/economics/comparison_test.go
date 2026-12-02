@@ -15,7 +15,7 @@ type corpus struct {
 			Ratio            string `json:"ratio"`
 			RatioDecimal     string `json:"ratio_decimal"`
 			RatioDisplay     string `json:"ratio_display"`
-			DifferenceMicros *int64 `json:"difference_micros"`
+			DifferenceMicros *Micros `json:"difference_micros"`
 			PeriodMismatch   bool   `json:"period_mismatch"`
 			Partial          bool   `json:"partial"`
 		} `json:"out"`

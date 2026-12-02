@@ -9,9 +9,11 @@
 package economics
 
 import (
+	"encoding/json"
 	"fmt"
 	"math"
 	"math/big"
+	"strconv"
 )
 
 // Status values.
@@ -21,10 +23,31 @@ const (
 	Unavailable  = "UNAVAILABLE"
 )
 
+// Micros is an amount in millionths of a currency unit. On the wire it is a decimal string: a JSON number above
+// 2^53 loses precision in JavaScript without any error (found by Opus reviewing the receipt spec, R-M1).
+type Micros int64
+
+// MarshalJSON writes the amount as a decimal string.
+func (m Micros) MarshalJSON() ([]byte, error) { return []byte(`"` + strconv.FormatInt(int64(m), 10) + `"`), nil }
+
+// UnmarshalJSON accepts only a decimal string, so a precision-losing JSON number is refused, not silently read.
+func (m *Micros) UnmarshalJSON(b []byte) error {
+	var s string
+	if err := json.Unmarshal(b, &s); err != nil {
+		return fmt.Errorf("an amount must be a decimal string: %w", err)
+	}
+	v, err := strconv.ParseInt(s, 10, 64)
+	if err != nil {
+		return fmt.Errorf("amount %q: %w", s, err)
+	}
+	*m = Micros(v)
+	return nil
+}
+
 // Comparison is the input. A nil amount is unknown, which is not zero.
 type Comparison struct {
-	APIEquivalentMicros *int64 `json:"api_equivalent_micros"`
-	ComparatorMicros    *int64 `json:"comparator_micros"`
+	APIEquivalentMicros *Micros `json:"api_equivalent_micros"`
+	ComparatorMicros    *Micros `json:"comparator_micros"`
 	Currency            string `json:"currency"`
 	ComparatorCurrency  string `json:"comparator_currency"`
 	UsagePeriod         string `json:"usage_period"`
@@ -38,7 +61,7 @@ type Result struct {
 	Ratio            string `json:"ratio"`
 	RatioDecimal     string `json:"ratio_decimal"`
 	RatioDisplay     string `json:"ratio_display"`
-	DifferenceMicros *int64 `json:"difference_micros"`
+	DifferenceMicros *Micros `json:"difference_micros"`
 	PeriodMismatch   bool   `json:"period_mismatch"`
 	Partial          bool   `json:"partial"`
 }
@@ -51,7 +74,7 @@ func Compare(c Comparison) (Result, error) {
 	if c.Currency == "" || c.Currency != c.ComparatorCurrency {
 		return Result{}, fmt.Errorf("currencies %q and %q differ; no conversion is applied", c.Currency, c.ComparatorCurrency)
 	}
-	for _, v := range []*int64{c.APIEquivalentMicros, c.ComparatorMicros} {
+	for _, v := range []*Micros{c.APIEquivalentMicros, c.ComparatorMicros} {
 		if v != nil && *v < 0 {
 			return Result{}, fmt.Errorf("negative amount %d", *v)
 		}
@@ -67,7 +90,7 @@ func Compare(c Comparison) (Result, error) {
 		r.Status = NoMultiplier // free tier: the estimate stands on its own; a ratio would be infinite
 		return r, nil
 	}
-	q := new(big.Rat).SetFrac(big.NewInt(*c.APIEquivalentMicros), big.NewInt(*c.ComparatorMicros))
+	q := new(big.Rat).SetFrac(big.NewInt(int64(*c.APIEquivalentMicros)), big.NewInt(int64(*c.ComparatorMicros)))
 	r.Status, r.Ratio, r.RatioDecimal, r.RatioDisplay = Available, q.RatString(), q.FloatString(4), q.FloatString(2)+"×"
 	return r, nil
 }
