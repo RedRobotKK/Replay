@@ -589,7 +589,8 @@ M145; M71 was retired), 19 seeded on 2026-10-22, 9 when the offline outcome scor
 is 167), each
 with the named test that must catch it. Thirty-nine of them, one per
 dispatched subcommand, were added by the Release 1.0 production surface gate on 2026-10-02.
-`go test -tags mutation ./internal/mutation/` re-applies them all.
+`go test -tags mutation ./internal/mutation/` re-applies them all. The three `outcome` commands named above are unreleased
+(CANDIDATE): 0.9.0 does not dispatch them.
 It has already caught a false kill (a mutant the compiler rejected, scored as caught), a test that
 hung instead of failing, and a catalogue entry naming a test that was not actually load-bearing.
 

@@ -897,6 +897,8 @@ Reads the ledger and the policy file. Writes nothing and reaches no network.
 
 ### `replay outcome <run-dir...> [--json]`
 
+> **Unreleased (CANDIDATE).** Not in the 0.9.0 release: 0.9.0 does not dispatch this command. It ships with the next release.
+
 Scores run directories against the one task this binary pins, `count-b-tests-v1`: how many
 lines start with `func Test` across `cmd/replay/b*_test.go` at commit `6871022`. A run
 directory holds `run.json`, the run's record, and `tree/`, the working copy the run left:
@@ -948,6 +950,8 @@ Reads the run directories. Writes nothing, runs no agent and reaches no network.
 
 ### `replay outcome-compare --control <arm> --treatment <arm> [--json] <run-dir...>`
 
+> **Unreleased (CANDIDATE).** Not in the 0.9.0 release: 0.9.0 does not dispatch this command. It ships with the next release.
+
 Compares two arms of run directories by PASS count. Every directory is scored as
 `replay outcome` scores it, listed, and placed in the control arm, the treatment arm, or
 excluded with a reason: `arm_not_compared` for a run of another arm, `arm_unknown` when its
@@ -998,6 +1002,8 @@ every directory was scored, whatever the status. Reads the run directories. Writ
 runs no agent and reaches no network.
 
 ### `replay outcome-record --task <id> --reply-file <file> --exit-code <n> ...`
+
+> **Unreleased (CANDIDATE).** Not in the 0.9.0 release: 0.9.0 does not dispatch this command. It ships with the next release.
 
 Writes a run directory `replay outcome` can score, from values you supply. It is for a run
 you made yourself: you checked out the substrate, ran your agent on the pinned prompt, and
@@ -1626,7 +1632,7 @@ that agreement carries no information about completeness.
 The block is delimited by `<!-- replay:sources:begin -->` and `:end`, replaced in place
 on each run and idempotent, so regenerating produces no diff when nothing moved. Content
 outside the markers is never touched, and a file with no markers is appended to rather
-than rewritten. It closes with the same scope paragraph `replay sources` prints, naming
+than rewritten. It closes with the same scope paragraph `replay agents` prints, naming
 the three rules it matched on and the trees it skipped, because a list of sources read
 without its limits is a claim of completeness that this scan cannot make.
 

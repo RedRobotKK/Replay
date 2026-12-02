@@ -39,6 +39,6 @@ Or `go install github.com/RedRobotKK/Replay/cmd/replay@latest`. macOS and Linux 
 - Never say "save" or forecast a monthly figure. Replay reports what was already spent twice.
 - If the tool refuses (a model pair never measured, a compacted session), quote the refusal. It is the answer.
 
-## Contributing and watching, only if asked
+## Contributing, only if asked
 
-`replay cost --contribute <campaign>` writes a file of about 19 counts and no text; the user reads it and posts it themselves with the printed curl line. `replay watch emit` does the same per session for a repository the user named. The binary never sends either; explain that if the user asks what leaves the machine.
+`replay cost --contribute <campaign>` writes a file of about 19 counts and no text; the user reads it and posts it themselves with the printed curl line. The binary never sends it; explain that if the user asks what leaves the machine.
