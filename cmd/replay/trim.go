@@ -52,8 +52,11 @@ func runTrim(args []string, stdout, stderr io.Writer) error {
 
 	var total analysis.TrimPlan
 	total.CapBytes = *capBytes
-	sessions, scored := 0, 0
+	sessions, scored, unreadable := 0, 0, 0
 	_ = forEachSession(files, func(_ string, _ *transcript.Session, rep *analysis.LaneReport, err error) error {
+		if err != nil {
+			unreadable++
+		}
 		if err != nil || rep == nil || rep.Lane == nil {
 			return nil
 		}
@@ -78,15 +81,23 @@ func runTrim(args []string, stdout, stderr io.Writer) error {
 		enc := json.NewEncoder(stdout)
 		enc.SetIndent("", "  ")
 		return enc.Encode(map[string]any{
-			"schema":   "replay.trim.v1",
-			"sessions": sessions,
-			"plan":     total,
-			"notes":    analysis.ProbeBlindSpots(),
+			"schema":     "replay.trim.v1",
+			"sessions":   sessions,
+			"unreadable": unreadable,
+			"plan":       total,
+			"notes":      analysis.ProbeBlindSpots(),
 		})
 	}
 
 	p := analysis.NewPrinter(stdout)
 	p.Printf("Scoring a %d-byte cap on tool results over %d session(s).\n\n", *capBytes, sessions)
+	if unreadable > 0 {
+		p.Printf("%d transcript(s) could not be read at all: no provider request was found. They are not scored.\n", unreadable)
+	}
+	if sessions == 0 {
+		p.Printf("NOT MEASURED: no session could be scored, so nothing is said about trimming.\n")
+		return p.Err()
+	}
 	if total.Blocks == 0 {
 		p.Printf("No tool result exceeded the cap. Nothing to trim, and nothing to weigh.\n")
 		p.Printf("%s", supportLine(describeResult("trim"), stdout))
