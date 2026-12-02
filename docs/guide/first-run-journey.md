@@ -123,7 +123,7 @@ replay diff ~/.claude/projects/demo/redacted.jsonl
 ```text
 Session redacted  client 2.1.258  model claude-fable-5-1  requests 80
 Tier: estimated (transcripts only)
-Calibration: reproduced provider cache reads on 78/79 turns (7 read more than predicted: a sibling request extended the prefix); 1 cache breaks
+Calibration: reproduced provider cache reads exactly on 71 of 79 turns (89.9% exact, 98.7% match); 7 read MORE than predicted (a sibling request extended the prefix), counted as a match but not as exact; 1 cache breaks
 Assumption: replayed savings assume the agent would have behaved identically under the alternative layout
 Rules: anthropic-2026-09-01; user-content fit 0.467 tokens/byte ±63% from 35 turns; system prefix 39k (measured from the first request's cache read)
 
@@ -133,7 +133,7 @@ Rules: anthropic-2026-09-01; user-content fit 0.467 tokens/byte ±63% from 35 tu
     evidence: read 38987 tokens, about the size of the system prefix (38547); the message history was re-billed from the first message
 ```
 
-Read the calibration line before the finding under it. `78/79 turns` is Replay saying it can
+Read the calibration line before the finding under it. `71 of 79 turns` exact, with the match rate beside it, is Replay saying how well it can
 reproduce what the provider actually charged before it offers an opinion about it. A tool that
 skipped straight to advice would be guessing, and this line is how you check that it is not.
 
