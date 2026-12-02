@@ -81,9 +81,11 @@ func runAdvise(args []string, stdout, stderr io.Writer) error {
 	var obs []advisor.Observation
 	var reports []*analysis.LaneReport
 	var sessionUSD, sessionTokens []float64
+	unreadable := 0
 	// The visitor never fails, so the walk cannot either.
 	_ = forEachSession(files, func(_ string, session *transcript.Session, rep *analysis.LaneReport, err error) error {
 		if err != nil {
+			unreadable++ // counted and disclosed below: an unreadable transcript is not an empty one
 			return nil
 		}
 		if ob, ok := advisor.Observe(session); ok {
@@ -134,7 +136,13 @@ func runAdvise(args []string, stdout, stderr io.Writer) error {
 	}
 	p := analysis.NewPrinter(prose)
 	p.Printf("Sessions: %d found, %d calibrated, %d set aside (attribution exceeded the provider's prompt total). Ranked by cache-write and cache-read dollars, not token share. Predictions assume the target is halved.\n\n", len(files), len(obs), advisor.SetAside(obs))
-	if len(suggestions) == 0 {
+	if unreadable > 0 {
+		p.Printf("%d transcript(s) could not be read at all: no provider request was found. They are not measured.\n", unreadable)
+	}
+	// "No token source above" is a finding about calibrated sessions; with none it would be a verdict on nothing.
+	if len(suggestions) == 0 && len(obs)-advisor.SetAside(obs) == 0 {
+		p.Printf("NOT MEASURED: no session could be calibrated, so no token source was assessed.\n")
+	} else if len(suggestions) == 0 {
 		p.Printf("No token source above %.0f%% of prompt tokens in any session.\n", advisor.MinShare*100)
 	}
 	for i, s := range suggestions {
