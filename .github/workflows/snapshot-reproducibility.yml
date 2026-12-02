@@ -26,7 +26,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          docker pull golang:1.27.4
+          # The image follows go.mod's toolchain line (FC-TC), so a toolchain bump moves this gate too.
+          image="golang:$(awk '$1 == "toolchain" { sub(/^go/, "", $2); print $2 }' go.mod)"
+          test "$image" != "golang:" || { echo "go.mod has no toolchain line" >&2; exit 1; }
+          docker pull "$image"
           for n in 1 2; do
             mkdir -p "$RUNNER_TEMP/build-$n"
             chmod 777 "$RUNNER_TEMP/build-$n"
@@ -35,7 +38,7 @@ jobs:
               --mount "type=bind,src=$RUNNER_TEMP/build-$n,dst=/output" \
               -e HOME=/tmp -e GOCACHE=/tmp/go-build -e GOPATH=/tmp/gopath \
               -e GOTOOLCHAIN=local -e CGO_ENABLED=0 -e GOFLAGS=-mod=readonly \
-              -w /src golang:1.27.4 sh -eu -c '
+              -w /src "$image" sh -eu -c '
                 go version
                 go mod verify
                 go build -trimpath -buildvcs=false -ldflags="-buildid=" -o /output/replay ./cmd/replay
