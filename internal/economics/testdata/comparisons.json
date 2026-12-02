@@ -1,0 +1,31 @@
+{
+  "contract": "replay.economics.comparison/v1",
+  "note": "Shared fixture corpus: every surface (CLI, web, receipt) that shows a purchasing-power comparison must reproduce these exactly. Money is integer micro-units; ratios are exact fractions.",
+  "cases": [
+    {"name": "founder illustrative session against a declared $100 monthly plan",
+     "in": {"api_equivalent_micros": 403630000, "comparator_micros": 100000000, "currency": "USD", "comparator_currency": "USD", "usage_period": "session 12h26m", "comparator_period": "month", "coverage": "complete"},
+     "out": {"status": "AVAILABLE", "ratio": "40363/10000", "ratio_decimal": "4.0363", "ratio_display": "4.04×", "difference_micros": 303630000, "period_mismatch": true, "partial": false}},
+    {"name": "$20 comparator", "in": {"api_equivalent_micros": 403630000, "comparator_micros": 20000000, "currency": "USD", "comparator_currency": "USD", "usage_period": "month", "comparator_period": "month", "coverage": "complete"},
+     "out": {"status": "AVAILABLE", "ratio": "40363/2000", "ratio_decimal": "20.1815", "ratio_display": "20.18×", "difference_micros": 383630000, "period_mismatch": false, "partial": false}},
+    {"name": "$200 comparator rounds half away from zero", "in": {"api_equivalent_micros": 403630000, "comparator_micros": 200000000, "currency": "USD", "comparator_currency": "USD", "usage_period": "month", "comparator_period": "month", "coverage": "complete"},
+     "out": {"status": "AVAILABLE", "ratio": "40363/20000", "ratio_decimal": "2.0182", "ratio_display": "2.02×", "difference_micros": 203630000, "period_mismatch": false, "partial": false}},
+    {"name": "free tier: no multiplier, never infinity; the estimate stays visible", "in": {"api_equivalent_micros": 403630000, "comparator_micros": 0, "currency": "USD", "comparator_currency": "USD", "usage_period": "month", "comparator_period": "month", "coverage": "complete"},
+     "out": {"status": "NO_MULTIPLIER", "ratio": "", "ratio_decimal": "", "ratio_display": "", "difference_micros": 403630000, "period_mismatch": false, "partial": false}},
+    {"name": "unknown subscription stays unknown", "in": {"api_equivalent_micros": 403630000, "comparator_micros": null, "currency": "USD", "comparator_currency": "USD", "usage_period": "month", "comparator_period": "month", "coverage": "complete"},
+     "out": {"status": "UNAVAILABLE", "ratio": "", "ratio_decimal": "", "ratio_display": "", "difference_micros": null, "period_mismatch": false, "partial": false}},
+    {"name": "unknown pricing (unpriced model) stays unknown, never free", "in": {"api_equivalent_micros": null, "comparator_micros": 100000000, "currency": "USD", "comparator_currency": "USD", "usage_period": "month", "comparator_period": "month", "coverage": "complete"},
+     "out": {"status": "UNAVAILABLE", "ratio": "", "ratio_decimal": "", "ratio_display": "", "difference_micros": null, "period_mismatch": false, "partial": false}},
+    {"name": "partial measurement is disclosed as a lower bound", "in": {"api_equivalent_micros": 403630000, "comparator_micros": 100000000, "currency": "USD", "comparator_currency": "USD", "usage_period": "month", "comparator_period": "month", "coverage": "partial"},
+     "out": {"status": "AVAILABLE", "ratio": "40363/10000", "ratio_decimal": "4.0363", "ratio_display": "4.04×", "difference_micros": 303630000, "period_mismatch": false, "partial": true}},
+    {"name": "estimate below the comparator gives a negative difference, not a saving", "in": {"api_equivalent_micros": 50000000, "comparator_micros": 100000000, "currency": "USD", "comparator_currency": "USD", "usage_period": "month", "comparator_period": "month", "coverage": "complete"},
+     "out": {"status": "AVAILABLE", "ratio": "1/2", "ratio_decimal": "0.5000", "ratio_display": "0.50×", "difference_micros": -50000000, "period_mismatch": false, "partial": false}},
+    {"name": "extremely large usage stays exact", "in": {"api_equivalent_micros": 9000000000000000000, "comparator_micros": 100000000, "currency": "USD", "comparator_currency": "USD", "usage_period": "month", "comparator_period": "month", "coverage": "complete"},
+     "out": {"status": "AVAILABLE", "ratio": "90000000000", "ratio_decimal": "90000000000.0000", "ratio_display": "90000000000.00×", "difference_micros": 8999999999900000000, "period_mismatch": false, "partial": false}}
+  ],
+  "errors": [
+    {"name": "negative estimate", "in": {"api_equivalent_micros": -1, "comparator_micros": 100000000, "currency": "USD", "comparator_currency": "USD", "coverage": "complete"}},
+    {"name": "negative comparator", "in": {"api_equivalent_micros": 1, "comparator_micros": -100000000, "currency": "USD", "comparator_currency": "USD", "coverage": "complete"}},
+    {"name": "currency mismatch is refused, never converted silently", "in": {"api_equivalent_micros": 403630000, "comparator_micros": 15000000000, "currency": "USD", "comparator_currency": "JPY", "coverage": "complete"}},
+    {"name": "unknown coverage value", "in": {"api_equivalent_micros": 1, "comparator_micros": 1, "currency": "USD", "comparator_currency": "USD", "coverage": "most"}}
+  ]
+}
