@@ -26,6 +26,8 @@
     {"name": "negative estimate", "in": {"api_equivalent_micros": "-1", "comparator_micros": "100000000", "currency": "USD", "comparator_currency": "USD", "coverage": "complete"}},
     {"name": "negative comparator", "in": {"api_equivalent_micros": "1", "comparator_micros": "-100000000", "currency": "USD", "comparator_currency": "USD", "coverage": "complete"}},
     {"name": "currency mismatch is refused, never converted silently", "in": {"api_equivalent_micros": "403630000", "comparator_micros": "15000000000", "currency": "USD", "comparator_currency": "JPY", "coverage": "complete"}},
-    {"name": "unknown coverage value", "in": {"api_equivalent_micros": "1", "comparator_micros": "1", "currency": "USD", "comparator_currency": "USD", "coverage": "most"}}
+    {"name": "unknown coverage value", "in": {"api_equivalent_micros": "1", "comparator_micros": "1", "currency": "USD", "comparator_currency": "USD", "coverage": "most"}},
+    {"name": "omitted periods cannot establish a comparison", "in": {"api_equivalent_micros": "2", "comparator_micros": "1", "currency": "USD", "comparator_currency": "USD", "coverage": "complete"}},
+    {"name": "blank comparator period is not a period", "in": {"api_equivalent_micros": "2", "comparator_micros": "1", "currency": "USD", "comparator_currency": "USD", "usage_period": "month", "comparator_period": " ", "coverage": "complete"}}
   ]
 }

@@ -1,6 +1,13 @@
 package cachemodel
 
-import "github.com/RedRobotKK/Replay/internal/transcript"
+import (
+	"fmt"
+	"math/big"
+	"strconv"
+	"time"
+
+	"github.com/RedRobotKK/Replay/internal/transcript"
+)
 
 // CostLegs is one request's list-price cost split the way the provider bills:
 // uncached input, cache writes, cache reads, output.
@@ -30,4 +37,42 @@ func CostLegsUSD(u transcript.Usage, p Price) CostLegs {
 		Read:     float64(u.CacheRead) * p.ReadMult * in,
 		Output:   float64(u.Output) * p.OutputPerMTok / tokensPerMillion,
 	}
+}
+
+// CostMicrosExact prices a request in fractional microdollars. Sum requests before rounding.
+// A nil result without error means the selected model has no price.
+func CostMicrosExact(u transcript.Usage, model string, at time.Time) (*big.Rat, error) {
+	price, rules, priced := quoteAt(model, at)
+	if !priced {
+		return nil, nil
+	}
+	discount := 1.0
+	if rules != nil && !(rules.AccountDiscount <= 0 || rules.AccountDiscount >= 1) {
+		discount = rules.AccountDiscount
+	}
+	short, long := writeCounts(u)
+	if u.Input < 0 || u.CacheRead < 0 || u.Output < 0 || short < 0 || long < 0 {
+		return nil, fmt.Errorf("negative token count")
+	}
+	var input, output, read, multiplier, shortRate, longRate big.Rat
+	for _, rate := range []struct {
+		value float64
+		dest  *big.Rat
+	}{
+		{price.InputPerMTok, &input}, {price.OutputPerMTok, &output}, {price.ReadMult, &read},
+		{discount, &multiplier}, {WriteMultiplierShort, &shortRate}, {WriteMultiplierLong, &longRate},
+	} {
+		// Use the same canonical decimals as PricingDigest.
+		if _, ok := rate.dest.SetString(strconv.FormatFloat(rate.value, 'g', -1, 64)); !ok || rate.dest.Sign() < 0 {
+			return nil, fmt.Errorf("invalid comparison rate %g", rate.value)
+		}
+	}
+	var prompt, tokens, term big.Rat
+	prompt.SetInt64(int64(u.Input))
+	prompt.Add(&prompt, term.Mul(tokens.SetInt64(int64(short)), &shortRate))
+	prompt.Add(&prompt, term.Mul(tokens.SetInt64(int64(long)), &longRate))
+	prompt.Add(&prompt, term.Mul(tokens.SetInt64(int64(u.CacheRead)), &read))
+	prompt.Mul(&prompt, &input)
+	prompt.Add(&prompt, term.Mul(tokens.SetInt64(int64(u.Output)), &output))
+	return prompt.Mul(&prompt, &multiplier), nil
 }

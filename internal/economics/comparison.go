@@ -11,9 +11,9 @@ package economics
 import (
 	"encoding/json"
 	"fmt"
-	"math"
 	"math/big"
 	"strconv"
+	"strings"
 )
 
 // Status values.
@@ -28,7 +28,9 @@ const (
 type Micros int64
 
 // MarshalJSON writes the amount as a decimal string.
-func (m Micros) MarshalJSON() ([]byte, error) { return []byte(`"` + strconv.FormatInt(int64(m), 10) + `"`), nil }
+func (m Micros) MarshalJSON() ([]byte, error) {
+	return []byte(`"` + strconv.FormatInt(int64(m), 10) + `"`), nil
+}
 
 // UnmarshalJSON accepts only a decimal string, so a precision-losing JSON number is refused, not silently read.
 func (m *Micros) UnmarshalJSON(b []byte) error {
@@ -48,22 +50,22 @@ func (m *Micros) UnmarshalJSON(b []byte) error {
 type Comparison struct {
 	APIEquivalentMicros *Micros `json:"api_equivalent_micros"`
 	ComparatorMicros    *Micros `json:"comparator_micros"`
-	Currency            string `json:"currency"`
-	ComparatorCurrency  string `json:"comparator_currency"`
-	UsagePeriod         string `json:"usage_period"`
-	ComparatorPeriod    string `json:"comparator_period"`
-	Coverage            string `json:"coverage"` // "complete" or "partial"
+	Currency            string  `json:"currency"`
+	ComparatorCurrency  string  `json:"comparator_currency"`
+	UsagePeriod         string  `json:"usage_period"`
+	ComparatorPeriod    string  `json:"comparator_period"`
+	Coverage            string  `json:"coverage"` // "complete" or "partial"
 }
 
 // Result is the output. Ratio is the exact fraction; RatioDecimal and RatioDisplay round half away from zero.
 type Result struct {
-	Status           string `json:"status"`
-	Ratio            string `json:"ratio"`
-	RatioDecimal     string `json:"ratio_decimal"`
-	RatioDisplay     string `json:"ratio_display"`
+	Status           string  `json:"status"`
+	Ratio            string  `json:"ratio"`
+	RatioDecimal     string  `json:"ratio_decimal"`
+	RatioDisplay     string  `json:"ratio_display"`
 	DifferenceMicros *Micros `json:"difference_micros"`
-	PeriodMismatch   bool   `json:"period_mismatch"`
-	Partial          bool   `json:"partial"`
+	PeriodMismatch   bool    `json:"period_mismatch"`
+	Partial          bool    `json:"partial"`
 }
 
 // Compare applies the contract.
@@ -78,6 +80,9 @@ func Compare(c Comparison) (Result, error) {
 		if v != nil && *v < 0 {
 			return Result{}, fmt.Errorf("negative amount %d", *v)
 		}
+	}
+	if strings.TrimSpace(c.UsagePeriod) == "" || strings.TrimSpace(c.ComparatorPeriod) == "" {
+		return Result{}, fmt.Errorf("usage and comparator periods are required")
 	}
 	r := Result{Partial: c.Coverage == "partial", PeriodMismatch: c.UsagePeriod != c.ComparatorPeriod}
 	if c.APIEquivalentMicros == nil || c.ComparatorMicros == nil {
@@ -95,6 +100,19 @@ func Compare(c Comparison) (Result, error) {
 	return r, nil
 }
 
-// MicrosFromUSD is the one boundary where the cost engine's float64 dollars become exact micro-units.
-// shortcut: the engine itself still prices in float64 (an open ECON-01 gap); callers pass only finite values.
-func MicrosFromUSD(usd float64) int64 { return int64(math.Round(usd * 1e6)) }
+// RoundMicros converts the exact total (from cachemodel.CostMicrosExact) to a comparable amount.
+// Nil is unpriced. Round once, after totaling the scope, with ties away from zero.
+func RoundMicros(cost *big.Rat) (*Micros, error) {
+	if cost == nil {
+		return nil, nil
+	}
+	if cost.Sign() < 0 {
+		return nil, fmt.Errorf("negative estimated cost")
+	}
+	value, err := strconv.ParseInt(cost.FloatString(0), 10, 64)
+	if err != nil {
+		return nil, fmt.Errorf("estimated cost exceeds the micro-unit range: %w", err)
+	}
+	micros := Micros(value)
+	return &micros, nil
+}

@@ -178,30 +178,32 @@ func (m ModelRule) dated() bool { return m.EffectiveFrom != "" || m.EffectiveUnt
 // negotiated rate that is invisible on the wire, so PriceTier reports
 // `declared` and no reader mistakes it for something measured.
 func (r *Rules) PriceAt(model string, t time.Time) (Price, bool) {
-	if r == nil {
+	m := r.modelAt(model, t)
+	if m == nil {
 		return Price{}, false
+	}
+	return r.applyDiscount(priceOf(*m)), m.Priced
+}
+
+func (r *Rules) modelAt(model string, t time.Time) *ModelRule {
+	if r == nil {
+		return nil
 	}
 	lower := strings.ToLower(model)
 	var fallback *ModelRule
 	for i := range r.Models {
-		m := r.Models[i]
-		if !matchesModel(lower, strings.ToLower(m.Match)) {
-			continue
-		}
-		if !m.windowContains(t) {
+		m := &r.Models[i]
+		if !matchesModel(lower, strings.ToLower(m.Match)) || !m.windowContains(t) {
 			continue
 		}
 		if m.dated() {
-			return r.applyDiscount(priceOf(m)), m.Priced
+			return m
 		}
 		if fallback == nil {
-			fallback = &r.Models[i]
+			fallback = m
 		}
 	}
-	if fallback == nil {
-		return Price{}, false
-	}
-	return r.applyDiscount(priceOf(*fallback)), fallback.Priced
+	return fallback
 }
 
 func priceOf(m ModelRule) Price {

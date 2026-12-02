@@ -305,23 +305,7 @@ func MinCacheablePrefix(model string) int {
 // PriceFor returns the list price for a model id, and false when the model
 // is not in the table. Callers print no dollar figure in that case.
 func PriceFor(model string) (Price, bool) {
-	if m, doc, ok := activeRow(model); ok {
-		// The discount is applied HERE, not only in PriceAt.
-		//
-		// It used to be applied only there, and PriceAt has no production
-		// callers — so an operator who stated a negotiated rate in their rules
-		// document was charged list in every figure the tool printed, silently.
-		// AccountDiscount was a documented, configurable field that could not
-		// reach a single number a user sees.
-		//
-		// applyDiscount deliberately leaves ReadMult alone: it is a ratio
-		// against the input price, which has already been discounted, so
-		// discounting it too would apply the negotiated rate twice to cached
-		// reads.
-		return doc.applyDiscount(priceOf(m)), m.Priced
-	}
-	row := lookup(model)
-	return row.price, row.priced
+	return PriceForAt(model, time.Time{})
 }
 
 // ReadMultiplierFor returns the cache-read multiple for a model, falling
@@ -466,10 +450,15 @@ func WriteMultiplier(ttl time.Duration) float64 {
 // writeEquivalent prices cache writes in base-input-token equivalents by
 // their TTL split, or at the short multiplier when no split was reported.
 func writeEquivalent(u transcript.Usage) float64 {
+	short, long := writeCounts(u)
+	return float64(short)*WriteMultiplierShort + float64(long)*WriteMultiplierLong
+}
+
+func writeCounts(u transcript.Usage) (short, long int) {
 	if u.Create5m == 0 && u.Create1h == 0 {
-		return float64(u.CacheCreation) * WriteMultiplierShort
+		return u.CacheCreation, 0
 	}
-	return float64(u.Create5m)*WriteMultiplierShort + float64(u.Create1h)*WriteMultiplierLong
+	return u.Create5m, u.Create1h
 }
 
 // WriteTTLBasis is the provenance of the cache-write TTL multiplier: whether

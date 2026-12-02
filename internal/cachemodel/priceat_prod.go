@@ -14,21 +14,27 @@ import "time"
 // A zero timestamp means "no time was recorded": fall back to PriceFor rather
 // than invent a clock.
 func PriceForAt(model string, t time.Time) (Price, bool) {
+	p, rules, priced := quoteAt(model, t)
+	if rules != nil {
+		p = rules.applyDiscount(p)
+	}
+	return p, priced
+}
+
+// quoteAt keeps the declared discount separate so exact costing can apply it without float multiplication.
+func quoteAt(model string, t time.Time) (Price, *Rules, bool) {
 	if t.IsZero() {
-		return PriceFor(model)
-	}
-	overrideMu.RLock()
-	r := override
-	overrideMu.RUnlock()
-	if r != nil {
-		if p, ok := r.PriceAt(model, t); ok {
-			return p, true
+		if row, rules, ok := activeRow(model); ok {
+			return priceOf(row), rules, row.Priced
 		}
-		// The installed document has no row in force at t. Do not call
-		// PriceFor: that walks the same document without the window and
-		// would apply a dated row as if it had none.
-		row := lookup(model)
-		return row.price, row.priced
+	} else {
+		overrideMu.RLock()
+		rules := override
+		overrideMu.RUnlock()
+		if row := rules.modelAt(model, t); row != nil && row.Priced {
+			return priceOf(*row), rules, true
+		}
 	}
-	return PriceFor(model)
+	row := lookup(model)
+	return row.price, nil, row.priced
 }
