@@ -1,0 +1,42 @@
+diff --git a/internal/economics/comparison_test.go b/internal/economics/comparison_test.go
+index aec7a3c8..fd067956 100644
+--- a/internal/economics/comparison_test.go
++++ b/internal/economics/comparison_test.go
+@@ -4,6 +4,9 @@ import (
+ 	"encoding/json"
+ 	"os"
+ 	"testing"
++
++	"github.com/RedRobotKK/Replay/internal/cachemodel"
++	"github.com/RedRobotKK/Replay/internal/transcript"
+ )
+ 
+ type corpus struct {
+@@ -72,3 +75,13 @@ func TestMicrosFromUSD(t *testing.T) {
+ 		}
+ 	}
+ }
++
++func TestCacheReadHalfMicroRoundsUp(t *testing.T) {
++	p, priced := cachemodel.PriceFor("claude-haiku-4-5")
++	if !priced {
++		t.Fatal("fixture must have a price")
++	}
++	if got := MicrosFromUSD(cachemodel.CostUSD(transcript.Usage{CacheRead: 75}, p)); got != 8 {
++		t.Fatalf("75 Haiku cache reads = %d micros, want 8", got)
++	}
++}
+diff --git a/internal/economics/testdata/comparisons.json b/internal/economics/testdata/comparisons.json
+index 6d429974..5d75f9b5 100644
+--- a/internal/economics/testdata/comparisons.json
++++ b/internal/economics/testdata/comparisons.json
+@@ -26,6 +26,8 @@
+     {"name": "negative estimate", "in": {"api_equivalent_micros": "-1", "comparator_micros": "100000000", "currency": "USD", "comparator_currency": "USD", "coverage": "complete"}},
+     {"name": "negative comparator", "in": {"api_equivalent_micros": "1", "comparator_micros": "-100000000", "currency": "USD", "comparator_currency": "USD", "coverage": "complete"}},
+     {"name": "currency mismatch is refused, never converted silently", "in": {"api_equivalent_micros": "403630000", "comparator_micros": "15000000000", "currency": "USD", "comparator_currency": "JPY", "coverage": "complete"}},
+-    {"name": "unknown coverage value", "in": {"api_equivalent_micros": "1", "comparator_micros": "1", "currency": "USD", "comparator_currency": "USD", "coverage": "most"}}
++    {"name": "unknown coverage value", "in": {"api_equivalent_micros": "1", "comparator_micros": "1", "currency": "USD", "comparator_currency": "USD", "coverage": "most"}},
++    {"name": "omitted periods cannot establish a comparison", "in": {"api_equivalent_micros": "2", "comparator_micros": "1", "currency": "USD", "comparator_currency": "USD", "coverage": "complete"}},
++    {"name": "blank comparator period is not a period", "in": {"api_equivalent_micros": "2", "comparator_micros": "1", "currency": "USD", "comparator_currency": "USD", "usage_period": "month", "comparator_period": " ", "coverage": "complete"}}
+   ]
+ }
