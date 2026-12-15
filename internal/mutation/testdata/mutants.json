@@ -1144,7 +1144,7 @@
       "discovered": "2026-10-02",
       "note": "When no session carries usage.json the VENDOR LEDGER section prints nothing where UNAVAILABLE belongs, so an absent vendor figure reads as a blank, which is the zero ADR-0018 forbids.",
       "file": "cmd/replay/grok.go",
-      "anchor": "\tif r.Matched+r.Diverged == 0 {",
+      "anchor": "\tif r.Matched+r.Diverged+r.NoStream == 0 {",
       "replacement": "\tif false {",
       "killedBy": [
         "TestE2E_Grok"

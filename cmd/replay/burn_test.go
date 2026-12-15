@@ -85,7 +85,6 @@ func TestBurnDoesNotRenderAMissingCodexWindowAsZero(t *testing.T) {
 	}
 }
 
-
 // A ledger-only Grok session has no reconstructed stream to compare. The burn
 // summary must retain the vendor prompt assertion rather than report zero.
 func TestBurnGrokUsesVendorPromptWhenUpdateStreamIsAbsent(t *testing.T) {

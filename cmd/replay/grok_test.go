@@ -606,7 +606,6 @@ func TestGK14_TheTickFieldIsNotDecodedIntoATypedNumber(t *testing.T) {
 	}
 }
 
-
 // GK15: a vendor ledger without updates.jsonl is an assertion, not a measured
 // disagreement. No comparison was possible, so the vendor figure is retained
 // and the reconciliation is explicitly STREAM ABSENT.
@@ -634,11 +633,20 @@ func TestGK15_ALedgerWithoutAStreamIsNotADisagreement(t *testing.T) {
 	var out bytes.Buffer
 	got.render(&out)
 	rendered := out.String()
-	if !strings.Contains(rendered, string(grokStreamAbsent)) {
-		t.Errorf("rendering does not name the absent stream:\n%s", rendered)
+	if !strings.Contains(rendered, "STREAM ABSENT    1 session(s), vendor ledger retained as an assertion; not compared") {
+		t.Errorf("rendering does not record one absent stream:\n%s", rendered)
 	}
-	if strings.Contains(rendered, string(grokLedgerDiffers)) {
-		t.Errorf("rendering claims a disagreement without a stream:\n%s", rendered)
+	// The summary always names every standing, including a zero DIFFERS count.
+	// A disagreement is the count or the token delta, not the heading.
+	var differsLine string
+	for _, line := range strings.Split(rendered, "\n") {
+		if strings.Contains(line, string(grokLedgerDiffers)) {
+			differsLine = line
+			break
+		}
+	}
+	if differsLine == "" || !strings.Contains(differsLine, "0 session(s)") || strings.Contains(differsLine, "by ") {
+		t.Errorf("DIFFERS line = %q, want a zero count and no token delta:\n%s", differsLine, rendered)
 	}
 	if !strings.Contains(rendered, "1,000") {
 		t.Errorf("rendering dropped the vendor's prompt assertion:\n%s", rendered)
