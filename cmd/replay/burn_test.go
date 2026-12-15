@@ -84,3 +84,24 @@ func TestBurnDoesNotRenderAMissingCodexWindowAsZero(t *testing.T) {
 		t.Errorf("the codex row does not say the window is absent:\n%s", got)
 	}
 }
+
+
+// A ledger-only Grok session has no reconstructed stream to compare. The burn
+// summary must retain the vendor prompt assertion rather than report zero.
+func TestBurnGrokUsesVendorPromptWhenUpdateStreamIsAbsent(t *testing.T) {
+	dir := t.TempDir()
+	root := filepath.Join(dir, "grok")
+	writeGrokSession(t, root, "ledger-only", nil,
+		grokVendorLedgerJSON("ledger-only", 1000, 10, 400, 1))
+
+	got := burnGrok("", dir)
+	if got.tokens != 1000 {
+		t.Errorf("Grok burn prompt = %d, want vendor assertion 1000", got.tokens)
+	}
+	if got.requests != 1 {
+		t.Errorf("Grok burn requests = %d, want vendor assertion 1", got.requests)
+	}
+	if !strings.Contains(strings.Join(got.problems, "\n"), "no updates.jsonl stream") {
+		t.Errorf("burn report does not disclose the absent stream: %v", got.problems)
+	}
+}
