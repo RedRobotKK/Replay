@@ -97,6 +97,9 @@ func TestBurnGrokUsesVendorPromptWhenUpdateStreamIsAbsent(t *testing.T) {
 	if got.tokens != 1000 {
 		t.Errorf("Grok burn prompt = %d, want vendor assertion 1000", got.tokens)
 	}
+	if !got.hasCached || got.cached < 0.39 || got.cached > 0.41 {
+		t.Errorf("cached share = %v (hasCached=%v), want 0.4 from the vendor assertion", got.cached, got.hasCached)
+	}
 	if got.requests != 1 {
 		t.Errorf("Grok burn requests = %d, want vendor assertion 1", got.requests)
 	}

@@ -636,6 +636,9 @@ func TestGK15_ALedgerWithoutAStreamIsNotADisagreement(t *testing.T) {
 	if !strings.Contains(rendered, "STREAM ABSENT    1 session(s), vendor ledger retained as an assertion; not compared") {
 		t.Errorf("rendering does not record one absent stream:\n%s", rendered)
 	}
+	if !strings.Contains(rendered, "no updates.jsonl\n      stream exists to reconstruct or compare against it.") {
+		t.Errorf("rendering omits the explanation that the stream was not compared:\n%s", rendered)
+	}
 	// The summary always names every standing, including a zero DIFFERS count.
 	// A disagreement is the count or the token delta, not the heading.
 	var differsLine string
