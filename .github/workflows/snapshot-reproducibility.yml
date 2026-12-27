@@ -1,0 +1,88 @@
+name: WP00 unsigned snapshot reproducibility
+# Manual approval only; cannot publish. This is not the actual release artifact.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  GO_IMAGE: golang@sha256:187ee4553ae5186379f8d809ee20c9d2936de4d3054a5deedc189ec6128be5f2
+  EXPECTED_GO: go1.27.5
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        builder: [a, b]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Make one isolated unsigned binary
+        shell: bash
+        env:
+          BUILDER: ${{ matrix.builder }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          WORKTREE_STATUS="$(git status --porcelain)"
+          test -z "$WORKTREE_STATUS"
+          test "$(awk '$1 == "toolchain" { print $2 }' go.mod)" = "$EXPECTED_GO"
+          TREE="$(git rev-parse 'HEAD^{tree}')"
+          SOURCE="$(git ls-tree -r HEAD | sha256sum | cut -d' ' -f1)"
+          export TREE SOURCE
+          output="$RUNNER_TEMP/snapshot-output"
+          mkdir -m 700 "$output"
+          docker pull --platform linux/amd64 "$GO_IMAGE"
+          docker run --rm --platform linux/amd64 --network none --read-only --cap-drop ALL --security-opt=no-new-privileges             --user "$(id -u):$(id -g)"             --tmpfs /tmp:rw,nosuid,nodev,exec             --mount "type=bind,src=$GITHUB_WORKSPACE,dst=/src,readonly"             --mount "type=bind,src=$output,dst=/output"             -e HOME=/tmp -e GOCACHE=/tmp/go-build -e GOPATH=/tmp/gopath             -e GOENV=off -e GOWORK=off -e GOTOOLCHAIN=local -e GOPROXY=off             -e GOOS=linux -e GOARCH=amd64 -e GOAMD64=v1 -e CGO_ENABLED=0             -e GOFLAGS=-mod=readonly -e EXPECTED_GO="$EXPECTED_GO"             -w /src "$GO_IMAGE" sh -eu -c '
+              test "$(go env GOVERSION)" = "$EXPECTED_GO"
+              go mod verify
+              go build -trimpath -buildvcs=false -ldflags="-buildid=" -o /output/replay ./cmd/replay
+              go version -m /output/replay > /output/go-build-info.txt
+            '
+          test -s "$output/replay"
+          WORKTREE_STATUS="$(git status --porcelain)"
+          test -z "$WORKTREE_STATUS"
+          OUTPUT="$output" python3 - <<'PYTHON'
+          import hashlib,json,os,pathlib
+          p=pathlib.Path(os.environ["OUTPUT"])
+          with (p/"replay").open("rb") as f: digest=hashlib.file_digest(f,"sha256").hexdigest()
+          env=os.environ
+          report=dict(commit=env["GITHUB_SHA"],tree=env["TREE"],source_sha256=env["SOURCE"],image=env["GO_IMAGE"],go=env["EXPECTED_GO"],os="linux",arch="amd64",builder=env["BUILDER"],run_id=env["GITHUB_RUN_ID"]+":"+env["GITHUB_RUN_ATTEMPT"],binary_sha256=digest)
+          (p/"build.json").write_text(json.dumps(report,indent=2))
+          PYTHON
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: snapshot-${{ matrix.builder }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/snapshot-output/
+          if-no-files-found: error
+  verify:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: snapshot-a-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/snapshot-a
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: snapshot-b-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/snapshot-b
+      - name: Compare actual binaries against independently checked source
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          WORKTREE_STATUS="$(git status --porcelain)"
+          test -z "$WORKTREE_STATUS"
+          test "$(awk '$1 == "toolchain" { print $2 }' go.mod)" = "$EXPECTED_GO"
+          TREE="$(git rev-parse 'HEAD^{tree}')"
+          SOURCE="$(git ls-tree -r HEAD | sha256sum | cut -d' ' -f1)"
+          python3 scripts/wp00/verify_pair.py "$RUNNER_TEMP/snapshot-a" "$RUNNER_TEMP/snapshot-b"             --commit "$GITHUB_SHA" --tree "$TREE"             --source "$SOURCE"             --image "$GO_IMAGE" --go "$EXPECTED_GO" --run-id "$GITHUB_RUN_ID:$GITHUB_RUN_ATTEMPT"

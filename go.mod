@@ -38,4 +38,7 @@ go 1.24
 // upstream. Its OSV record reads fixed 1.26.10 and fixed 1.27.3; 1.27.3 is the
 // one-patch step on the line already chosen above.
 // internal/regression/toolchain_pin_test.go holds every workflow to this line.
-toolchain go1.27.3
+// Raised to 1.27.5 to address six reachable stdlib findings in CI run
+// 49445455936. The toolchain floor does not qualify an artifact; rerun the
+// scan and build against the exact selected revision before release.
+toolchain go1.27.5
