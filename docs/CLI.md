@@ -17,7 +17,7 @@ reach the network, and does it write. Both are answered per command below, and
 summarised here.
 
 **Opens no socket and writes nothing** — safe to run at will:
-`ceiling`, `diff`, `context`, `blame`, `replay`, `route`, `trim`, `codex`, `grok`, `mcp`, `statusline`, `redact`, `version`, `prefix`, `budget`, `jev`, `pool`, `simulate`, `outcome`, `outcome-compare`.
+`ceiling`, `diff`, `context`, `blame`, `replay`, `route`, `trim`, `codex`, `grok`, `mcp`, `statusline`, `redact`, `version`, `prefix`, `budget`, `jev`, `pool`, `simulate`, `outcome` (unreleased), `outcome-compare` (unreleased).
 
 **Leaves the machine:** `serve` proxies every request to the provider.
 `probe --execute` sends billable requests, and without `--execute` it prints a
@@ -73,9 +73,9 @@ to test whether `~/.replay` is writable.
 | [`privacy`](#privacy) | Everything Replay has written to this machine, and what each store holds | none | nothing: it reports and never removes |
 | [`pool`](#pool) | Aggregate corpus submissions into one figure, with its roster | none | none |
 | [`simulate`](#simulate) | Which recorded requests a spend cap would have refused, replayed through the proxy's own guard; SIMULATED, never a forecast | none | none |
-| [`outcome`](#outcome) | Score run directories against the task pinned in this binary: PASS, FAIL or UNAVAILABLE, the truth derived only from a verified tree | none | none |
-| [`outcome-record`](#outcome-record) | Write a run directory `replay outcome` can score from operator-supplied values, every one labelled as attested; a PASS from it does not prove an agent produced the answer | none | writes only the new --out directory |
-| [`outcome-compare`](#outcome-compare) | Compare two arms of scored run directories by PASS count, at least 5 eligible runs an arm; no effect is estimated and cost, time and tokens are not compared | none | none |
+| [`outcome`](#outcome) | Unreleased (CANDIDATE), not in 0.9.0: Score run directories against the task pinned in this binary: PASS, FAIL or UNAVAILABLE, the truth derived only from a verified tree | none | none |
+| [`outcome-record`](#outcome-record) | Unreleased (CANDIDATE), not in 0.9.0: Write a run directory `replay outcome` can score from operator-supplied values, every one labelled as attested; a PASS from it does not prove an agent produced the answer | none | writes only the new --out directory |
+| [`outcome-compare`](#outcome-compare) | Unreleased (CANDIDATE), not in 0.9.0: Compare two arms of scored run directories by PASS count, at least 5 eligible runs an arm; no effect is estimated and cost, time and tokens are not compared | none | none |
 
 ### cost
 
@@ -414,7 +414,7 @@ Takes no flags.
 
 ### outcome
 
-Score run directories against the task pinned in this binary: PASS, FAIL or UNAVAILABLE, the truth derived only from a verified tree.
+Unreleased (CANDIDATE), not in 0.9.0: Score run directories against the task pinned in this binary: PASS, FAIL or UNAVAILABLE, the truth derived only from a verified tree.
 
 | Flag | Type | What it does |
 |---|---|---|
@@ -422,7 +422,7 @@ Score run directories against the task pinned in this binary: PASS, FAIL or UNAV
 
 ### outcome-record
 
-Write a run directory `replay outcome` can score from operator-supplied values, every one labelled as attested; a PASS from it does not prove an agent produced the answer.
+Unreleased (CANDIDATE), not in 0.9.0: Write a run directory `replay outcome` can score from operator-supplied values, every one labelled as attested; a PASS from it does not prove an agent produced the answer.
 
 | Flag | Type | What it does |
 |---|---|---|
@@ -438,7 +438,7 @@ Write a run directory `replay outcome` can score from operator-supplied values, 
 
 ### outcome-compare
 
-Compare two arms of scored run directories by PASS count, at least 5 eligible runs an arm; no effect is estimated and cost, time and tokens are not compared.
+Unreleased (CANDIDATE), not in 0.9.0: Compare two arms of scored run directories by PASS count, at least 5 eligible runs an arm; no effect is estimated and cost, time and tokens are not compared.
 
 | Flag | Type | What it does |
 |---|---|---|

@@ -106,6 +106,12 @@ SCREENS = [
 ]
 
 
+# Dispatched on main but not in the latest release (0.9.0), so the reference labels them (ADR-0031). Remove a
+# command from this set in the release that ships it.
+UNRELEASED = {"outcome", "outcome-record", "outcome-compare"}
+LABEL = "Unreleased (CANDIDATE), not in 0.9.0: "
+
+
 def help_for(binary, cmd, empty_root):
     """Ask the binary for one command's flags, safely."""
     env = dict(os.environ, REPLAY_TRANSCRIPTS=empty_root, NO_COLOR="1")
@@ -199,7 +205,7 @@ def main():
     w("summarised here.\n\n")
     safe = [c for c in COMMANDS if META[c][1] == "none" and META[c][2] == "none"]
     w("**Opens no socket and writes nothing** — safe to run at will:\n")
-    w(", ".join(f"`{c}`" for c in safe) + ".\n\n")
+    w(", ".join(f"`{c}`" + (" (unreleased)" if c in UNRELEASED else "") for c in safe) + ".\n\n")
     w("**Leaves the machine:** `serve` proxies every request to the provider.\n")
     w("`probe --execute` sends billable requests, and without `--execute` it prints a\n")
     w("plan and sends nothing, which is the default. `rules --update <https url>`\n")
@@ -219,7 +225,7 @@ def main():
     w("| Command | What it answers | Network | Writes |\n|---|---|---|---|\n")
     for c in COMMANDS:
         d, net, wr = META[c]
-        w(f"| [`{c}`](#{c}) | {d} | {net} | {wr} |\n")
+        w(f"| [`{c}`](#{c}) | {LABEL if c in UNRELEASED else ''}{d} | {net} | {wr} |\n")
     w("\n")
 
     total = 0
@@ -228,7 +234,7 @@ def main():
         txt = help_for(a.bin, c, empty)
         fl = flags(txt)
         total += len(fl)
-        w(f"### {c}\n\n{d}.\n\n")
+        w(f"### {c}\n\n{LABEL if c in UNRELEASED else ''}{d}.\n\n")
         if fl:
             w("| Flag | Type | What it does |\n|---|---|---|\n")
             for n, t, desc in fl:
