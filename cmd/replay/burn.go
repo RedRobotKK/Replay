@@ -518,10 +518,13 @@ func burnGrok(home, dir string) surfaceBurn {
 		return s
 	}
 	s.sessions, s.hasSessions = r.Sessions, r.Sessions > 0
-	s.requests = r.Reconstructed.ModelCalls
-	s.tokens = r.Reconstructed.Prompt
-	if r.Reconstructed.Prompt > 0 {
-		s.cached = float64(r.Reconstructed.CachedRead) / float64(r.Reconstructed.Prompt)
+	s.requests = r.Reconstructed.ModelCalls + r.NoStreamVendor.ModelCalls
+	// When the stream is absent, use the vendor's own prompt assertion rather
+	// than the zero-valued reconstruction. Keep it separate from reconstructed
+	// sessions so the report never claims that a comparison occurred.
+	s.tokens = r.Reconstructed.Prompt + r.NoStreamVendor.Prompt
+	if s.tokens > 0 {
+		s.cached = float64(r.Reconstructed.CachedRead+r.NoStreamVendor.CachedRead) / float64(s.tokens)
 		s.hasCached = true
 	}
 	// Every request is unpriced, and the report's own notice depends on this
@@ -535,8 +538,8 @@ func burnGrok(home, dir string) surfaceBurn {
 	// the vendor's own ledger disagrees with is not the same number as one it
 	// confirms, and the two are never added.
 	s.problems = append(s.problems, fmt.Sprintf(
-		"%d session(s) agree with Grok's own usage.json, %d disagree by %d prompt tokens, and %d carry no ledger at all (%d tokens reconstructed but unconfirmed, which is UNAVAILABLE and not zero)",
-		r.Matched, r.Diverged, r.DivergedTokens, r.NoLedger, r.NoLedgerTokens))
+		"%d session(s) agree with Grok's own usage.json, %d disagree by %d prompt tokens, %d have no updates.jsonl stream (vendor ledger retained, not compared), and %d carry no ledger at all (%d tokens reconstructed but unconfirmed, which is UNAVAILABLE and not zero)",
+		r.Matched, r.Diverged, r.DivergedTokens, r.NoStream, r.NoLedger, r.NoLedgerTokens))
 	// ADR-0018 at the reporting boundary. surface.XAIContract is deliberately
 	// ContractUnknown: xAI's cache-write pricing was not found, so a
 	// cacheCreationTokens of zero is observationally identical to a client

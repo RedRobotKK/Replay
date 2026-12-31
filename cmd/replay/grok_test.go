@@ -605,3 +605,53 @@ func TestGK14_TheTickFieldIsNotDecodedIntoATypedNumber(t *testing.T) {
 		}
 	}
 }
+
+// GK15: a vendor ledger without updates.jsonl is an assertion, not a measured
+// disagreement. No comparison was possible, so the vendor figure is retained
+// and the reconciliation is explicitly STREAM ABSENT.
+func TestGK15_ALedgerWithoutAStreamIsNotADisagreement(t *testing.T) {
+	root := t.TempDir()
+	writeGrokSession(t, root, "ledger-only", nil,
+		grokVendorLedgerJSON("ledger-only", 1000, 10, 400, 1))
+
+	got, err := readGrok(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Sessions != 1 || got.NoStream != 1 || got.Matched != 0 ||
+		got.Diverged != 0 || got.NoLedger != 0 {
+		t.Errorf("sessions/no-stream/matched/diverged/no-ledger = %d/%d/%d/%d/%d, want 1/1/0/0/0",
+			got.Sessions, got.NoStream, got.Matched, got.Diverged, got.NoLedger)
+	}
+	if got.DivergedTokens != 0 {
+		t.Errorf("diverged tokens = %d, want 0: absence is not a contradiction", got.DivergedTokens)
+	}
+	if got.Vendor.Prompt != 1000 || got.NoStreamVendor.Prompt != 1000 {
+		t.Errorf("vendor/no-stream vendor prompt = %d/%d, want 1000/1000",
+			got.Vendor.Prompt, got.NoStreamVendor.Prompt)
+	}
+	var out bytes.Buffer
+	got.render(&out)
+	rendered := out.String()
+	if !strings.Contains(rendered, "STREAM ABSENT    1 session(s), vendor ledger retained as an assertion; not compared") {
+		t.Errorf("rendering does not record one absent stream:\n%s", rendered)
+	}
+	if !strings.Contains(rendered, "no updates.jsonl\n      stream exists to reconstruct or compare against it.") {
+		t.Errorf("rendering omits the explanation that the stream was not compared:\n%s", rendered)
+	}
+	// The summary always names every standing, including a zero DIFFERS count.
+	// A disagreement is the count or the token delta, not the heading.
+	var differsLine string
+	for _, line := range strings.Split(rendered, "\n") {
+		if strings.Contains(line, string(grokLedgerDiffers)) {
+			differsLine = line
+			break
+		}
+	}
+	if differsLine == "" || !strings.Contains(differsLine, "0 session(s)") || strings.Contains(differsLine, "by ") {
+		t.Errorf("DIFFERS line = %q, want a zero count and no token delta:\n%s", differsLine, rendered)
+	}
+	if !strings.Contains(rendered, "1,000") {
+		t.Errorf("rendering dropped the vendor's prompt assertion:\n%s", rendered)
+	}
+}

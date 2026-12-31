@@ -111,11 +111,12 @@ func (c *grokCounts) add(u grokUsage) bool {
 // other. UNAVAILABLE is a third value, not a zero: ADR-0018.
 type grokReconciliation string
 
-// The three standings a session can hold.
+// The four standings a session can hold.
 const (
 	grokLedgerMatches     grokReconciliation = "MATCH"
 	grokLedgerDiffers     grokReconciliation = "DIFFERS"
 	grokLedgerUnavailable grokReconciliation = "UNAVAILABLE"
+	grokStreamAbsent      grokReconciliation = "STREAM ABSENT"
 )
 
 // grokUsage is one Grok usage object, in the provider's own field names.
@@ -161,6 +162,9 @@ type grokLedger struct {
 // vendor's ledger says, kept apart.
 type grokSession struct {
 	ID string
+	// UpdatesAbsent means updates.jsonl does not exist. A missing stream is
+	// not an empty measurement and cannot be compared with the vendor ledger.
+	UpdatesAbsent bool
 	// Reconstructed is the sum of the per-turn records in updates.jsonl.
 	Reconstructed grokCounts
 	// Vendor is the session object of usage.json, nil when there is no ledger.
@@ -187,6 +191,9 @@ func (s grokSession) reconcile() grokReconciliation {
 	if s.Vendor == nil {
 		return grokLedgerUnavailable
 	}
+	if s.UpdatesAbsent {
+		return grokStreamAbsent
+	}
 	if s.Vendor.Prompt == s.Reconstructed.Prompt {
 		return grokLedgerMatches
 	}
@@ -210,10 +217,14 @@ type grokReading struct {
 	// Vendor covers ONLY the sessions carrying a ledger. Sessions without one
 	// are absent from it, never zero in it, and never added into it.
 	Vendor grokCounts
+	// NoStreamVendor contains ledger assertions for sessions whose
+	// updates.jsonl is absent. It is kept separate for the burn summary.
+	NoStreamVendor grokCounts
 
 	Matched  int
 	Diverged int
 	NoLedger int
+	NoStream int
 	// DivergedTokens is the total absolute prompt disagreement over the
 	// diverging sessions.
 	DivergedTokens int
@@ -297,6 +308,10 @@ func readGrok(root string) (grokReading, error) {
 		case grokLedgerUnavailable:
 			out.NoLedger++
 			out.NoLedgerTokens += s.Reconstructed.Prompt
+		case grokStreamAbsent:
+			out.NoStream++
+			addCounts(&out.Vendor, *s.Vendor)
+			addCounts(&out.NoStreamVendor, *s.Vendor)
 		}
 		for m := range s.Models {
 			out.Models[m]++
@@ -327,6 +342,8 @@ func abs(n int) int {
 // vendor ledger beside it if there is one.
 func readGrokSession(dir string) *grokSession {
 	s := &grokSession{ID: filepath.Base(dir), Models: map[string]bool{}}
+	_, statErr := os.Stat(filepath.Join(dir, "updates.jsonl"))
+	s.UpdatesAbsent = os.IsNotExist(statErr)
 
 	turns, models, bad, inconsistent := readGrokUpdates(filepath.Join(dir, "updates.jsonl"))
 	s.Unreadable += bad
@@ -499,12 +516,12 @@ func (r grokReading) render(w io.Writer) {
 	_, _ = fmt.Fprintf(w, "    model calls       %14s\n", comma(r.Reconstructed.ModelCalls))
 
 	_, _ = fmt.Fprintf(w, "\n  VENDOR LEDGER  from usage.json, what grok usage reads\n")
-	if r.Matched+r.Diverged == 0 {
+	if r.Matched+r.Diverged+r.NoStream == 0 {
 		_, _ = fmt.Fprintf(w, "    UNAVAILABLE       no session carries a usage.json. That is not a\n")
 		_, _ = fmt.Fprintf(w, "                      vendor total of zero: Grok reports no usage for\n")
 		_, _ = fmt.Fprintf(w, "                      these sessions at all.\n")
 	} else {
-		_, _ = fmt.Fprintf(w, "    over %d of %d session(s)\n", r.Matched+r.Diverged, r.Sessions)
+		_, _ = fmt.Fprintf(w, "    over %d of %d session(s)\n", r.Matched+r.Diverged+r.NoStream, r.Sessions)
 		_, _ = fmt.Fprintf(w, "    prompt            %14s\n", comma(r.Vendor.Prompt))
 		_, _ = fmt.Fprintf(w, "      of which cached %14s\n", comma(r.Vendor.CachedRead))
 		_, _ = fmt.Fprintf(w, "    output            %14s\n", comma(r.Vendor.Output))
@@ -518,6 +535,16 @@ func (r grokReading) render(w io.Writer) {
 	}
 	_, _ = fmt.Fprintf(w, "\n")
 	_, _ = fmt.Fprintf(w, "    %-11s %4d session(s)", grokLedgerUnavailable, r.NoLedger)
+	_, _ = fmt.Fprintf(w, "\n")
+	_, _ = fmt.Fprintf(w, "    %-11s %4d session(s)", grokStreamAbsent, r.NoStream)
+	if r.NoStream > 0 {
+		_, _ = fmt.Fprintf(w, ", vendor ledger retained as an assertion; not compared")
+	}
+	_, _ = fmt.Fprintf(w, "\n")
+	if r.NoStream > 0 {
+		_, _ = fmt.Fprintf(w, "      usage.json is retained as a vendor assertion; no updates.jsonl\n")
+		_, _ = fmt.Fprintf(w, "      stream exists to reconstruct or compare against it.\n")
+	}
 	if r.NoLedger > 0 {
 		_, _ = fmt.Fprintf(w, ", holding %s reconstructed prompt token(s)", comma(r.NoLedgerTokens))
 	}
