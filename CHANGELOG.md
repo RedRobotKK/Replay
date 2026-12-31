@@ -37,6 +37,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- **`advise`, `trim` and `context` no longer turn an unreadable transcript into a finding.** On a corpus
+  with no readable transcript, `advise` said "No token source above 10% of prompt tokens in any
+  session", `trim` said "Nothing to trim" over zero sessions, and `context` printed nothing and
+  exited 0. Each now counts the transcripts it could not read, says so in the words `cost`
+  already used ("could not be read at all"), and prints `NOT MEASURED` where nothing was
+  measured. `context` writes that line to stderr, so `--json` stays a document; `trim --json`
+  gains an `unreadable` count.
+
 - **`replay cost`'s p90 is the nearest rank.** It took index `int(p*(n-1))`,
   one rank low whenever n mod 10 was 2 to 9, so over the costs [1, 100] the
   p90 was 1, below a median of 50.5, on the report and the share card. The

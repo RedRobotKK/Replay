@@ -106,8 +106,12 @@ func runContext(args []string, stdout, stderr io.Writer) error {
 	printed := 0
 	// sysTokens and allTokens accumulate across the walk so the population
 	// comparison below is printed once per run rather than once per transcript.
-	sysTokens, allTokens := 0, 0
+	sysTokens, allTokens, unreadable := 0, 0, 0
 	err = forEachSession(files, func(path string, session *transcript.Session, rep *analysis.LaneReport, err error) error {
+		if err != nil {
+			unreadable++
+		}
+		// Counted above when unreadable; a session with no lane report has nothing to attribute, so it is skipped.
 		if err != nil || rep == nil {
 			return nil
 		}
@@ -182,6 +186,9 @@ func runContext(args []string, stdout, stderr io.Writer) error {
 	})
 	if err != nil {
 		return err
+	}
+	if unreadable > 0 { // on stderr, so --json output stays a document; an unreadable file is not an empty session
+		_, _ = fmt.Fprintf(stderr, "%d transcript(s) could not be read at all: no provider request was found. They are not measured.\n", unreadable)
 	}
 	// Not on --json: a funding line inside machine-readable output is
 	// corruption, and a caller whose parser breaks strips the tool.
